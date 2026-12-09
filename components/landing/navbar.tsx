@@ -5,7 +5,7 @@ import Link from "next/link"
 import Image from "next/image"
 import { Gift, Settings, LogOut, Languages, Sun, Moon, Monitor } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { signIn, signOut } from "next-auth/react"
+import { signOut } from "next-auth/react"
 import { useTranslations, useLocale } from "next-intl"
 import { useTheme } from "next-themes"
 import { useRouter } from "next/navigation"
@@ -132,8 +132,8 @@ export function Navbar({ user }: NavbarProps) {
             </>
           ) : (
             <>
-              <Button size="sm" onClick={() => signIn("google", { callbackUrl: "/dashboard" })}>
-                {t("signIn")}
+              <Button size="sm" asChild>
+                <Link href="/login">{t("signIn")}</Link>
               </Button>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>

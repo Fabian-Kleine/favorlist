@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button"
 import { Gift } from "lucide-react"
 import { useTranslations } from "next-intl"
 
-export function LoginCard() {
+export function LoginCard({ callbackUrl = "/dashboard" }: { callbackUrl?: string }) {
   const t = useTranslations("login")
 
   return (
@@ -36,7 +36,7 @@ export function LoginCard() {
         <CardContent>
           <Button
             className="w-full gap-2"
-            onClick={() => signIn("google", { callbackUrl: "/dashboard" })}
+            onClick={() => signIn("google", { callbackUrl })}
           >
             <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
               <path
