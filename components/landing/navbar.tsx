@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import { signOut } from "next-auth/react"
 import { useTranslations, useLocale } from "next-intl"
 import { useTheme } from "next-themes"
-import { useRouter } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -35,6 +35,7 @@ export function Navbar({ user }: NavbarProps) {
   const locale = useLocale()
   const { theme, setTheme } = useTheme()
   const router = useRouter()
+  const pathname = usePathname()
   const [scrolled, setScrolled] = useState(false)
 
   useEffect(() => {
@@ -132,9 +133,11 @@ export function Navbar({ user }: NavbarProps) {
             </>
           ) : (
             <>
-              <Button size="sm" asChild>
-                <Link href="/login">{t("signIn")}</Link>
-              </Button>
+              {pathname !== "/login" && (
+                <Button size="sm" asChild>
+                  <Link href="/login">{t("signIn")}</Link>
+                </Button>
+              )}
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" size="icon" aria-label={tCommon("theme")}>

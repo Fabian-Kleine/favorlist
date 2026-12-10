@@ -1,6 +1,8 @@
 import { auth } from "@/lib/auth"
 import { redirect } from "next/navigation"
 import { LoginCard } from "@/components/auth/login-card"
+import { Navbar } from "@/components/landing/navbar"
+import { Footer } from "@/components/landing/footer"
 
 type LoginPageProps = {
   searchParams: Promise<{ callbackUrl?: string | string[] }>
@@ -19,8 +21,13 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   if (session?.user) redirect(callbackUrl)
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <LoginCard callbackUrl={callbackUrl} />
+    <div className="flex min-h-screen flex-col bg-background">
+      <Navbar />
+      {/* pt-16 offsets the fixed navbar height */}
+      <main className="flex flex-1 items-center justify-center px-4 pt-16 pb-12">
+        <LoginCard callbackUrl={callbackUrl} />
+      </main>
+      <Footer />
     </div>
   )
 }
