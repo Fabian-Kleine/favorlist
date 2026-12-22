@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useRef } from "react"
+import { useState, useRef, type ReactNode } from "react"
 import { useForm } from "react-hook-form"
 import {
   Dialog,
@@ -14,11 +14,10 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Plus, Upload } from "lucide-react"
-import { addWishlistItem } from "@/app/actions/items"
+import { Upload } from "lucide-react"
 import { toast } from "sonner"
 import { useTranslations } from "next-intl"
-import type { AddItemData } from "./wishlist-items-section"
+import type { ItemData } from "./wishlist-items-section"
 
 type FormData = {
   url: string
@@ -28,12 +27,25 @@ type FormData = {
   price: string
 }
 
-export function AddItemDialog({
-  wishlistId,
-  onAdd,
+function toFormValues(item?: ItemData): FormData {
+  return {
+    url: item?.url ?? "",
+    title: item?.title ?? "",
+    description: item?.description ?? "",
+    imageUrl: item?.imageUrl ?? "",
+    price: item?.price ?? "",
+  }
+}
+
+export function ItemDialog({
+  item,
+  trigger,
+  onSave,
 }: {
-  wishlistId: string
-  onAdd?: (data: AddItemData) => void
+  /** The item to edit. Omit to add a new one. */
+  item?: ItemData
+  trigger: ReactNode
+  onSave: (data: ItemData) => void
 }) {
   const t = useTranslations("items")
   const [open, setOpen] = useState(false)
@@ -46,12 +58,22 @@ export function AddItemDialog({
     register,
     handleSubmit,
     setValue,
+    getValues,
     reset,
-    formState: { errors, isSubmitting },
-  } = useForm<FormData>()
+    formState: { errors },
+  } = useForm<FormData>({ defaultValues: toFormValues(item) })
+
+  function handleOpenChange(nextOpen: boolean) {
+    // Always start editing from the item's current values.
+    if (nextOpen && item) {
+      reset(toFormValues(item))
+      setPreviewImage(item.imageUrl)
+    }
+    setOpen(nextOpen)
+  }
 
   async function handleUrlBlur(url: string) {
-    if (!url) return
+    if (!url || url === item?.url) return
     try {
       new URL(url)
     } catch {
@@ -71,9 +93,13 @@ export function AddItemDialog({
         description?: string
         imageUrl?: string | null
       }
-      if (data.title) setValue("title", data.title)
-      if (data.description) setValue("description", data.description)
-      if (data.imageUrl) {
+      // When editing, only fill in blanks so existing details aren't overwritten.
+      const canFill = (field: keyof FormData) => !item || !getValues(field)
+      if (data.title && canFill("title")) setValue("title", data.title)
+      if (data.description && canFill("description")) {
+        setValue("description", data.description)
+      }
+      if (data.imageUrl && canFill("imageUrl")) {
         setValue("imageUrl", data.imageUrl)
         setPreviewImage(data.imageUrl)
       }
@@ -104,45 +130,25 @@ export function AddItemDialog({
     }
   }
 
-  async function onSubmit(data: FormData) {
-    const itemData: AddItemData = {
+  function onSubmit(data: FormData) {
+    onSave({
       url: data.url || null,
       title: data.title,
       description: data.description || null,
       imageUrl: data.imageUrl || null,
       price: data.price || null,
-    }
-
-    if (onAdd) {
-      onAdd(itemData)
-      reset()
-      setPreviewImage(null)
-      setOpen(false)
-      return
-    }
-
-    try {
-      await addWishlistItem(wishlistId, itemData)
-      toast.success(t("added"))
-      reset()
-      setPreviewImage(null)
-      setOpen(false)
-    } catch {
-      toast.error(t("addFailed"))
-    }
+    })
+    reset()
+    setPreviewImage(null)
+    setOpen(false)
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button className="gap-2">
-          <Plus className="h-4 w-4" />
-          {t("addItem")}
-        </Button>
-      </DialogTrigger>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{t("addItemTitle")}</DialogTitle>
+          <DialogTitle>{item ? t("editItemTitle") : t("addItemTitle")}</DialogTitle>
         </DialogHeader>
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
@@ -207,8 +213,9 @@ export function AddItemDialog({
             <div className="flex gap-2">
               <Input
                 placeholder={t("imagePlaceholder")}
-                {...register("imageUrl")}
-                onChange={(e) => setPreviewImage(e.target.value || null)}
+                {...register("imageUrl", {
+                  onChange: (e) => setPreviewImage(e.target.value || null),
+                })}
               />
               <Button
                 type="button"
@@ -240,8 +247,8 @@ export function AddItemDialog({
             >
               {t("cancel")}
             </Button>
-            <Button type="submit" disabled={isSubmitting || scraping}>
-              {isSubmitting ? t("adding") : t("add")}
+            <Button type="submit" disabled={scraping || uploading}>
+              {item ? t("save") : t("add")}
             </Button>
           </div>
         </form>

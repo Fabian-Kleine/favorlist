@@ -1,10 +1,16 @@
 "use client"
 
 import { useOptimistic, useTransition } from "react"
-import { addWishlistItem, deleteWishlistItem } from "@/app/actions/items"
-import { AddItemDialog } from "./add-item-dialog"
+import {
+  addWishlistItem,
+  deleteWishlistItem,
+  updateWishlistItem,
+} from "@/app/actions/items"
+import { ItemDialog } from "./item-dialog"
 import { OwnerItemRow } from "./owner-item-row"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Plus } from "lucide-react"
 import { toast } from "sonner"
 import { useTranslations } from "next-intl"
 
@@ -18,7 +24,7 @@ type Item = {
   claimedByName?: string | null
 }
 
-export type AddItemData = {
+export type ItemData = {
   url: string | null
   title: string
   description: string | null
@@ -28,10 +34,16 @@ export type AddItemData = {
 
 type OptimisticAction =
   | { type: "add"; item: Item }
+  | { type: "update"; id: string; data: ItemData }
   | { type: "remove"; id: string }
 
 function reducer(state: Item[], action: OptimisticAction): Item[] {
   if (action.type === "add") return [...state, action.item]
+  if (action.type === "update") {
+    return state.map((i) =>
+      i.id === action.id ? { ...i, ...action.data } : i
+    )
+  }
   if (action.type === "remove") return state.filter((i) => i.id !== action.id)
   return state
 }
@@ -48,7 +60,7 @@ export function WishlistItemsSection({
   const [optimisticItems, updateOptimistic] = useOptimistic(initialItems, reducer)
   const [, startTransition] = useTransition()
 
-  function handleAdd(data: AddItemData) {
+  function handleAdd(data: ItemData) {
     const tempItem: Item = {
       id: `pending-${Date.now()}`,
       title: data.title,
@@ -69,6 +81,18 @@ export function WishlistItemsSection({
     })
   }
 
+  function handleEdit(itemId: string, data: ItemData) {
+    startTransition(async () => {
+      updateOptimistic({ type: "update", id: itemId, data })
+      try {
+        await updateWishlistItem(itemId, data)
+        toast.success(tItems("updated"))
+      } catch {
+        toast.error(tItems("updateFailed"))
+      }
+    })
+  }
+
   function handleDelete(itemId: string) {
     startTransition(async () => {
       updateOptimistic({ type: "remove", id: itemId })
@@ -83,11 +107,23 @@ export function WishlistItemsSection({
 
   const claimedCount = optimisticItems.filter((i) => i.claimedByName).length
 
+  const addDialog = (
+    <ItemDialog
+      onSave={handleAdd}
+      trigger={
+        <Button className="gap-2">
+          <Plus className="h-4 w-4" />
+          {tItems("addItem")}
+        </Button>
+      }
+    />
+  )
+
   if (optimisticItems.length === 0) {
     return (
       <div className="py-16 text-center">
         <p className="mb-4 text-muted-foreground">{t("noItems")}</p>
-        <AddItemDialog wishlistId={wishlistId} onAdd={handleAdd} />
+        {addDialog}
       </div>
     )
   }
@@ -102,7 +138,7 @@ export function WishlistItemsSection({
           <Badge variant="secondary">
             {t("claimed", { count: claimedCount })}
           </Badge>
-          <AddItemDialog wishlistId={wishlistId} onAdd={handleAdd} />
+          {addDialog}
         </div>
       </div>
       {optimisticItems.map((item) => (
@@ -110,6 +146,7 @@ export function WishlistItemsSection({
           key={item.id}
           item={item}
           isPending={item.id.startsWith("pending-")}
+          onEdit={(data) => handleEdit(item.id, data)}
           onDelete={() => handleDelete(item.id)}
         />
       ))}

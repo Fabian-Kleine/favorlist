@@ -3,12 +3,14 @@
 import { useTransition } from "react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { Trash2, ExternalLink } from "lucide-react"
+import { Trash2, ExternalLink, Pencil } from "lucide-react"
 import { deleteWishlistItem } from "@/app/actions/items"
 import { toast } from "sonner"
 import { useTranslations } from "next-intl"
 import { cn } from "@/lib/utils"
 import { ExpandableItemCard } from "./expandable-item-card"
+import { ItemDialog } from "./item-dialog"
+import type { ItemData } from "./wishlist-items-section"
 
 type OwnerItemRowProps = {
   item: {
@@ -20,12 +22,14 @@ type OwnerItemRowProps = {
     url?: string | null
     claimedByName?: string | null
   }
+  onEdit: (data: ItemData) => void
   onDelete?: () => void
   isPending?: boolean
 }
 
 export function OwnerItemRow({
   item,
+  onEdit,
   onDelete,
   isPending: isOptimisticPending,
 }: OwnerItemRowProps) {
@@ -84,10 +88,31 @@ export function OwnerItemRow({
               </Button>
             </a>
           )}
+          <ItemDialog
+            item={{
+              url: item.url ?? null,
+              title: item.title,
+              description: item.description ?? null,
+              imageUrl: item.imageUrl ?? null,
+              price: item.price ?? null,
+            }}
+            onSave={onEdit}
+            trigger={
+              <Button
+                variant="ghost"
+                size="sm"
+                className="ml-auto h-7 gap-1 px-2 text-xs"
+                disabled={isPending || isOptimisticPending}
+              >
+                <Pencil className="h-3 w-3" />
+                {t("edit")}
+              </Button>
+            }
+          />
           <Button
             variant="ghost"
             size="sm"
-            className="ml-auto h-7 px-2 text-xs text-destructive hover:text-destructive"
+            className="h-7 px-2 text-xs text-destructive hover:text-destructive"
             disabled={isPending}
             onClick={handleDelete}
           >

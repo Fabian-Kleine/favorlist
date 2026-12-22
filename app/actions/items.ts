@@ -54,6 +54,45 @@ export async function addWishlistItem(
   revalidatePath(`/wishlists/${wishlist.slug}`)
 }
 
+export async function updateWishlistItem(
+  itemId: string,
+  data: z.infer<typeof itemSchema>
+): Promise<void> {
+  const session = await auth()
+  if (!session?.user?.id) throw new Error("Unauthorized")
+
+  const item = await getOwnedItem(itemId, session.user.id)
+  if (!item) throw new Error("Not found")
+
+  const parsed = itemSchema.parse(data)
+  const imageUrl = parsed.imageUrl ?? null
+  await db
+    .update(wishlistItems)
+    .set({
+      url: parsed.url ?? null,
+      title: parsed.title,
+      description: parsed.description ?? null,
+      imageUrl,
+      price: parsed.price ?? null,
+    })
+    .where(eq(wishlistItems.id, itemId))
+
+  if (
+    item.imageUrl !== imageUrl &&
+    item.imageUrl?.includes("blob.vercel-storage.com")
+  ) {
+    try {
+      await del(item.imageUrl)
+    } catch (error) {
+      // The edit is already saved; a leftover blob shouldn't fail it.
+      console.error("Failed to delete replaced item image", error)
+    }
+  }
+
+  revalidatePath(`/wishlists/${item.wishlist.slug}`)
+  revalidatePath(`/wishlists/${item.wishlist.slug}/share`)
+}
+
 export async function deleteWishlistItem(itemId: string): Promise<void> {
   const session = await auth()
   if (!session?.user?.id) throw new Error("Unauthorized")
